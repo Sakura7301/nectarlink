@@ -29,6 +29,7 @@ pub enum TrayEvent {
     /// Open the link on the clipboard on the phone.
     OpenLinkOnPhone,
     ToggleNotificationsPause,
+    ToggleIsland,
     Quit,
     /// The PC woke from sleep.
     Resumed,
@@ -49,6 +50,7 @@ pub struct MenuLabels {
     pub open_link: String,
     pub pause_notifications: String,
     pub resume_notifications: String,
+    pub island: String,
     pub quit: String,
 }
 
@@ -1815,6 +1817,7 @@ mod tests {
             open_link: "Open link".into(),
             pause_notifications: "Pause".into(),
             resume_notifications: "Resume".into(),
+            island: "Nectar Island".into(),
             quit: "Quit".into(),
         };
         let tray = Tray::create("NectarLink", labels, |_| {}).expect("create tray");

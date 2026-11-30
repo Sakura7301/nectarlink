@@ -489,6 +489,10 @@ pub mod qobject {
         /// Show the main window (tray click, second launch).
         #[qsignal]
         fn activate_requested(self: Pin<&mut AppController>);
+        /// Toggle Nectar Island from the tray menu.
+        #[qsignal]
+        #[cxx_name = "islandToggleRequested"]
+        fn island_toggle_requested(self: Pin<&mut AppController>);
         /// The user chose Quit in the tray.
         #[qsignal]
         fn quit_requested(self: Pin<&mut AppController>);
@@ -1029,6 +1033,7 @@ impl cxx_qt::Initialize for qobject::AppController {
             open_link: tr!("App", "Open copied link on phone"),
             pause_notifications: tr!("App", "Pause phone notifications"),
             resume_notifications: tr!("App", "Resume phone notifications"),
+            island: tr!("Guide", "Nectar Island"),
             quit: tr!("App", "Quit NectarLink"),
         };
         match tray::Tray::create("NectarLink", labels, move |event| on_tray_event(&qt, event)) {
@@ -1224,6 +1229,9 @@ fn on_tray_event(qt: &CxxQtThread<qobject::AppController>, event: tray::TrayEven
         tray::TrayEvent::ScanDocument => crate::continuity_camera::start("scan"),
         tray::TrayEvent::OpenLinkOnPhone => crate::links::open_copied_link_on_phone(),
         tray::TrayEvent::ToggleNotificationsPause => toggle_notifications_pause(),
+        tray::TrayEvent::ToggleIsland => {
+            let _ = qt.queue(|object| object.island_toggle_requested());
+        }
         tray::TrayEvent::Quit => {
             let _ = qt.queue(|object| object.quit_requested());
         }

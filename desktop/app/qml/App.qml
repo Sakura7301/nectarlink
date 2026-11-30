@@ -168,6 +168,9 @@ QtObject {
     readonly property Connections controller: Connections {
         target: AppController
         function onActivateRequested() { app.showMain() }
+        function onIslandToggleRequested() {
+            Preferences.nectarIsland = !Preferences.nectarIsland
+        }
         function onQuitRequested() {
             if (mainLoader.active && mainLoader.item)
                 mainLoader.item.saveWindowState()

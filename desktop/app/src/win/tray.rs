@@ -41,8 +41,8 @@ use windows::{
                 DefWindowProcW, DestroyIcon, DestroyMenu, DestroyWindow, EVENT_SYSTEM_FOREGROUND,
                 GW_HWNDNEXT, GWL_EXSTYLE, GetClassNameW, GetCursorPos, GetForegroundWindow, GetSystemMetrics,
                 GetTopWindow, GetWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, HICON,
-                HMENU, ICONINFO, IsIconic, IsWindow, IsWindowVisible, MF_GRAYED, MF_SEPARATOR, MF_STRING,
-                PostMessageW, RegisterClassExW, RegisterWindowMessageW, SM_CXSMICON, SW_RESTORE,
+                HMENU, ICONINFO, IsIconic, IsWindow, IsWindowVisible, MF_CHECKED, MF_GRAYED, MF_SEPARATOR,
+                MF_STRING, PostMessageW, RegisterClassExW, RegisterWindowMessageW, SM_CXSMICON, SW_RESTORE,
                 SendMessageW, SetForegroundWindow, ShowWindow, TPM_BOTTOMALIGN, TPM_RETURNCMD,
                 TPM_RIGHTBUTTON, TrackPopupMenuEx, WINDOW_EX_STYLE, WINEVENT_OUTOFCONTEXT,
                 WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CONTEXTMENU, WM_HOTKEY, WM_LBUTTONDBLCLK, WM_NULL,
@@ -66,6 +66,8 @@ pub enum TrayEvent {
     /// Open the link on the clipboard on the phone.
     OpenLinkOnPhone,
     ToggleNotificationsPause,
+    /// Show or hide Nectar Island.
+    ToggleIsland,
     Quit,
     /// The PC woke from sleep.
     Resumed,
@@ -86,6 +88,7 @@ pub struct MenuLabels {
     pub open_link: String,
     pub pause_notifications: String,
     pub resume_notifications: String,
+    pub island: String,
     pub quit: String,
 }
 
@@ -106,6 +109,7 @@ const CMD_SCAN_DOCUMENT: u32 = 6;
 const CMD_COMMAND_PALETTE: u32 = 7;
 const CMD_SHELF: u32 = 8;
 const CMD_PAUSE_NOTIFICATIONS: u32 = 9;
+const CMD_TOGGLE_ISLAND: u32 = 10;
 const PBT_APMRESUMEAUTOMATIC: usize = 0x12;
 const PBT_APMPOWERSTATUSCHANGE: usize = 0x0A;
 /// NIN_SELECT | NINF_KEY (shellapi.h): the icon was activated with the keyboard.
@@ -767,6 +771,7 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
     } else {
         &labels.pause_notifications
     });
+    let island = to_wide(&labels.island);
     // SAFETY: the menu and strings outlive TrackPopupMenuEx; the menu is
     // destroyed afterwards. SetForegroundWindow/WM_NULL are the documented
     // way to make the menu close when clicking elsewhere.
@@ -779,6 +784,8 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
         let _ = AppendMenuW(menu, MF_STRING, CMD_OPEN as usize, PCWSTR(open.as_ptr()));
         let _ = AppendMenuW(menu, MF_STRING, CMD_COMMAND_PALETTE as usize, PCWSTR(palette.as_ptr()));
         let _ = AppendMenuW(menu, MF_STRING, CMD_SHELF as usize, PCWSTR(shelf.as_ptr()));
+        let island_flags = if crate::settings::nectar_island() { MF_STRING | MF_CHECKED } else { MF_STRING };
+        let _ = AppendMenuW(menu, island_flags, CMD_TOGGLE_ISLAND as usize, PCWSTR(island.as_ptr()));
         let _ = AppendMenuW(menu, find_flags, CMD_FIND_PHONE as usize, PCWSTR(find.as_ptr()));
         let _ = AppendMenuW(menu, find_flags, CMD_OPEN_LINK as usize, PCWSTR(link.as_ptr()));
         let _ = AppendMenuW(menu, MF_STRING, CMD_PAUSE_NOTIFICATIONS as usize, PCWSTR(pause.as_ptr()));
@@ -800,6 +807,7 @@ fn show_menu(hwnd: HWND, x: i32, y: i32) {
         CMD_FIND_PHONE => emit(TrayEvent::FindPhone),
         CMD_OPEN_LINK => emit(TrayEvent::OpenLinkOnPhone),
         CMD_PAUSE_NOTIFICATIONS => emit(TrayEvent::ToggleNotificationsPause),
+        CMD_TOGGLE_ISLAND => emit(TrayEvent::ToggleIsland),
         CMD_QUIT => emit(TrayEvent::Quit),
         _ => {}
     }

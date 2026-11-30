@@ -23,6 +23,7 @@ pub enum TrayEvent {
     FindPhone,
     OpenLinkOnPhone,
     ToggleNotificationsPause,
+    ToggleIsland,
     Quit,
     Resumed,
     AppearanceChanged,
@@ -39,6 +40,7 @@ pub struct MenuLabels {
     pub open_link: String,
     pub pause_notifications: String,
     pub resume_notifications: String,
+    pub island: String,
     pub quit: String,
 }
 
