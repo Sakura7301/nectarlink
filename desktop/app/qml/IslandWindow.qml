@@ -1169,6 +1169,13 @@ Window {
         islandSettingsOpen = false
         panelSuppressed = true
     }
+    // Right-clicking the Island (or the tray's Nectar Island item) turns it
+    // off; the tray and Settings can turn it on again.
+    function dismissIsland() {
+        hideTip(null)
+        closePanel()
+        Preferences.nectarIsland = false
+    }
     function togglePanelPin() {
         panelSuppressed = false
         if (panelShown && panelPinned)
@@ -1467,6 +1474,11 @@ Window {
         HoverHandler {
             id: rootHover
             onHoveredChanged: islandWin.windowHovered = hovered
+        }
+
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            onTapped: islandWin.dismissIsland()
         }
 
         // Hidden repeaters inside Item scope so QtQuick instantiates delegates cleanly

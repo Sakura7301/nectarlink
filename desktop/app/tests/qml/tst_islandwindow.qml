@@ -172,6 +172,15 @@ Item {
             compare(island.expandedHeight, 368)
         }
 
+        function test_dismissing_the_island_turns_it_off() {
+            Preferences.nectarIsland = true
+            island.panelShown = true
+            island.dismissIsland()
+            compare(Preferences.nectarIsland, false)
+            compare(island.panelShown, false)
+            Preferences.nectarIsland = true
+        }
+
         function test_the_window_does_not_shrink_in_the_middle_of_the_collapse() {
             const savedReduceMotion = AppController.reduceMotion
             AppController.reduceMotion = false
