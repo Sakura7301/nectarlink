@@ -64,11 +64,18 @@ Window {
     // A dragged position overrides the preset; the reset button clears it.
     readonly property bool customPosition: Preferences.nectarIslandHasPosition
     readonly property real defaultX: position === "left" ? areaX + 6
-        : (position === "right" ? areaX + areaW - width - 6 : areaX + Math.round((areaW - width) / 2))
+        : (position === "right" ? areaX + areaW - pillWidth - 6 : areaX + Math.round((areaW - pillWidth) / 2))
+    // The center stays put when the pill becomes the minimized line, and when
+    // that line wakes again.
+    readonly property real normalCenterX: customPosition
+        ? areaX + Preferences.nectarIslandX + pillWidth / 2
+        : defaultX + pillWidth / 2
     readonly property real defaultY: areaY + (shape === "notch" ? 0 : 8)
     readonly property string skin: Preferences.nectarIslandSkin
     readonly property string shape: Preferences.nectarIslandShape
     readonly property real islandScale: Math.max(0.8, Math.min(1.4, Preferences.nectarIslandSize / 100))
+    // The pill's normal width, independent of the minimized line's window size.
+    readonly property real pillWidth: 340 * islandScale
     // Cream and light glass use dark ink; cloud follows the app's light/dark.
     readonly property bool light: skin === "cream" || skin === "glassLight"
         || (skin === "cloud" && !Theme.dark)
@@ -977,7 +984,7 @@ Window {
     readonly property int unreadCount: Preferences.nectarIslandNotifications ? NotificationList.count : 0
     // Input stays on while the panel is open, even if the last notification
     // just went away, so the pill can still be clicked and dragged.
-    readonly property bool interactive: hasActivity || panelShown
+    readonly property bool interactive: hasActivity || panelShown || minimized
         || Preferences.nectarIslandAlwaysVisible
     readonly property bool onWayland: Qt.platform.pluginName.startsWith("wayland")
     // Wayland lets the Island be dragged, but a window that hides comes back
@@ -1005,7 +1012,8 @@ Window {
     // The panel keeps the pill around while it is open, even if the last
     // notification or song just went away.
     readonly property bool shouldBeVisible: Preferences.nectarIsland
-        && (hasActivity || keptForMinutes || panelShown || Preferences.nectarIslandAlwaysVisible)
+        && (hasActivity || keptForMinutes || panelShown || minimized
+            || Preferences.nectarIslandAlwaysVisible)
     visible: false
     // Own the window's visibility instead of relying on a binding: Windows can
     // hide a tool window itself (a full-screen app, a display change, a session
@@ -1055,6 +1063,20 @@ Window {
     property bool islandSettingsOpen: false
     property real islandSettingsPanelHeight: 0
     property int cursorFailures: 0
+    // Minimized: a thin black line on the screen edge. Hovering wakes the
+    // normal Island; moving away puts it back.
+    property bool minimized: false
+    property bool minimizedAwake: false
+    property bool minimizedLineHovered: false
+    // A click on the minimize button must not spring back while the pointer is
+    // still where that button was.
+    property bool minimizeHold: false
+    readonly property bool minimizedResting: minimized && !minimizedAwake
+        && !(Preferences.nectarIslandCalls && PhoneCall.active && PhoneCall.ringing)
+    readonly property int minLineLength: 200
+    readonly property int minLineVisualLength: 160
+    readonly property int minLineHit: 12
+    readonly property int minLineThickness: 3
     function openIslandSettings() {
         // Keep the size the card already has: opening settings must not grow
         // or shrink the Island. Its contents scroll inside that height.
@@ -1076,7 +1098,8 @@ Window {
     // After the close button, don't immediately reopen while the pointer is
     // still over the Island; wait until it leaves.
     property bool panelSuppressed: false
-    readonly property bool panelWanted: !panelSuppressed && (pointerOverIsland || panelHovered || panelPinned)
+    readonly property bool panelWanted: !minimizedResting && !panelSuppressed
+        && (pointerOverIsland || panelHovered || panelPinned)
     onPanelWantedChanged: {
         if (panelWanted) {
             panelCloseTimer.stop()
@@ -1169,12 +1192,69 @@ Window {
         islandSettingsOpen = false
         panelSuppressed = true
     }
-    // Right-clicking the Island (or the tray's Nectar Island item) turns it
-    // off; the tray and Settings can turn it on again.
+    // The card's close button turns the Island off; the tray and Settings can
+    // turn it on again.
     function dismissIsland() {
         hideTip(null)
         closePanel()
         Preferences.nectarIsland = false
+    }
+    function minimizeIsland() {
+        // Collapse the card but leave the panel free to open when the line is
+        // hovered; this is not the close button's "stay closed" state.
+        panelCloseTimer.stop()
+        panelPinned = false
+        panelHovered = false
+        panelShown = false
+        islandSettingsOpen = false
+        panelSuppressed = false
+        hideTip(null)
+        minimized = true
+        minimizedAwake = false
+        minimizeHold = true
+    }
+    function restoreIsland() {
+        minimizedWake.stop()
+        minimizedSleep.stop()
+        minimized = false
+        minimizedAwake = false
+        minimizeHold = false
+    }
+    function toggleMinimized() {
+        if (minimized)
+            restoreIsland()
+        else
+            minimizeIsland()
+    }
+    Timer {
+        id: minimizedWake
+        interval: 180
+        repeat: false
+        onTriggered: {
+            if (islandWin.minimized && islandWin.pointerOverIsland && !islandWin.minimizeHold)
+                islandWin.minimizedAwake = true
+        }
+    }
+    Timer {
+        id: minimizedSleep
+        interval: 300
+        repeat: false
+        onTriggered: {
+            if (!islandWin.pointerOverIsland && !islandWin.panelPinned)
+                islandWin.minimizedAwake = false
+        }
+    }
+    onPointerOverIslandChanged: {
+        if (pointerOverIsland) {
+            minimizedSleep.stop()
+            if (minimized && !minimizeHold)
+                minimizedWake.restart()
+        } else {
+            minimizedWake.stop()
+            minimizeHold = false
+            if (minimized)
+                minimizedSleep.restart()
+        }
     }
     function togglePanelPin() {
         panelSuppressed = false
@@ -1255,8 +1335,8 @@ Window {
         function onNectarIslandMediaSourceChanged() { islandWin.recomputeMedia() }
     }
 
-    readonly property bool expanded: pointerOverIsland || panelShown
-        || (Preferences.nectarIslandCalls && PhoneCall.active && PhoneCall.ringing)
+    readonly property bool expanded: !minimizedResting && (pointerOverIsland || panelShown
+        || (Preferences.nectarIslandCalls && PhoneCall.active && PhoneCall.ringing))
     readonly property bool sideDock: Preferences.nectarIslandEdge !== "top"
     readonly property bool sideRight: Preferences.nectarIslandEdge === "right"
     readonly property real sideRailW: 52
@@ -1267,10 +1347,9 @@ Window {
     property bool clickThroughHovered: false
     readonly property bool pointerOverIsland: clickThroughActive
         ? clickThroughHovered
-        : (windowHovered || pillHover.hovered || sideHover.hovered)
-    // One collapsed size for every mode and state: a 340x46 capsule. There is
-    // no thin line and no occlusion shrinking; the width never changes on
-    // hover, and opening only adds height.
+        : (windowHovered || minimizedLineHovered || pillHover.hovered || sideHover.hovered)
+    // The normal collapsed shape is a 340x46 capsule. The only smaller state
+    // is the minimized line the user asks for; hover never narrows the pill.
     readonly property real compactPillHeight: 46
     readonly property real pillHeight: expanded ? 88 : compactPillHeight
     readonly property real compactWindowHeight: compactPillHeight
@@ -1294,19 +1373,23 @@ Window {
     // The card sits on the pill's bottom edge and travels with it while the
     // pill stretches, so the two never separate mid-animation.
     // The pill keeps its width when it opens: the Island grows down only.
-    // Side docks grow inward from the chosen edge.
-    width: sideDock
-        ? (windowRoomy ? 340 : sideRailW) * islandScale
-        : 340 * islandScale
-    height: sideDock
-        ? (windowRoomy ? expandedHeight : sideRailH) * islandScale
-        : (windowRoomy ? expandedHeight : compactWindowHeight) * islandScale
+    // Side docks grow inward from the chosen edge. Minimized, it becomes a
+    // small window holding just the line at the same edge.
+    width: minimizedResting
+        ? (sideDock ? minLineHit : minLineLength) * islandScale
+        : (sideDock ? (windowRoomy ? 340 : sideRailW) : 340) * islandScale
+    height: minimizedResting
+        ? (sideDock ? minLineLength : minLineHit) * islandScale
+        : (sideDock ? (windowRoomy ? expandedHeight : sideRailH)
+            : (windowRoomy ? expandedHeight : compactWindowHeight)) * islandScale
     x: sideDock
         ? (sideRight ? areaX + areaW - width : areaX)
-        : (customPosition ? areaX + Preferences.nectarIslandX : defaultX)
+        : (minimized ? Math.round(normalCenterX - width / 2)
+            : (customPosition ? areaX + Preferences.nectarIslandX : defaultX))
     y: sideDock
         ? areaY + Math.round((areaH - height) / 2)
-        : (customPosition ? areaY + Preferences.nectarIslandY : defaultY)
+        : (minimized ? areaY
+            : (customPosition ? areaY + Preferences.nectarIslandY : defaultY))
 
     readonly property string primaryLabel: {
         if (mode === "call")
@@ -1460,7 +1543,7 @@ Window {
         height: islandWin.height / islandWin.islandScale
         scale: islandWin.islandScale
         transformOrigin: Item.TopLeft
-        visible: islandWin.interactive
+        visible: islandWin.interactive && !islandWin.minimizedResting
         // The whole Island, including its content, can be made translucent
         // from Settings. Input and the window bounds stay exact at any level.
         opacity: islandWin.contentOpacity
@@ -1474,11 +1557,6 @@ Window {
         HoverHandler {
             id: rootHover
             onHoveredChanged: islandWin.windowHovered = hovered
-        }
-
-        TapHandler {
-            acceptedButtons: Qt.RightButton
-            onTapped: islandWin.dismissIsland()
         }
 
         // Hidden repeaters inside Item scope so QtQuick instantiates delegates cleanly
@@ -2741,6 +2819,37 @@ Window {
                 size: 10
                 elide: Text.ElideRight
                 color: islandWin.light ? "#1A1A1A" : "#FFFFFF"
+            }
+        }
+    }
+
+    // Minimized: just a black line on the screen edge. The whole small window
+    // is the hover target; the line itself takes no clicks.
+    Item {
+        id: minimizedLine
+        anchors.fill: parent
+        visible: islandWin.minimized
+        z: 4000
+
+        HoverHandler {
+            id: minimizedHover
+            onHoveredChanged: islandWin.minimizedLineHovered = hovered
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: islandWin.sideDock
+                ? Math.max(2, Math.round(islandWin.minLineThickness * islandWin.islandScale))
+                : Math.round(islandWin.minLineVisualLength * islandWin.islandScale)
+            height: islandWin.sideDock
+                ? Math.round(islandWin.minLineVisualLength * islandWin.islandScale)
+                : Math.max(2, Math.round(islandWin.minLineThickness * islandWin.islandScale))
+            radius: Math.min(width, height) / 2
+            color: "#000000"
+            opacity: islandWin.minimizedResting ? 1 : 0
+            Behavior on opacity {
+                enabled: !Theme.reduceMotion
+                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
             }
         }
     }

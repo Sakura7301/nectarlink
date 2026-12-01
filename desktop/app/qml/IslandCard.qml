@@ -79,7 +79,7 @@ Item {
             width: bodyFlick.width
             spacing: 8
 
-        // Grab handle and the two Island actions, all icon-sized.
+        // Grab handle, settings and the Island actions, all icon-sized.
         Item {
             width: parent.width
             height: 26
@@ -93,26 +93,38 @@ Item {
                 color: card.wash(0.22)
             }
 
-            // Follow this phone or this PC for the current song, icons only.
+            // Settings sits at the far left; the phone/PC source picker stays
+            // beside it, and the window actions stay on the right.
             Row {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
-                visible: card.island && card.island.mode === "media"
 
-                SourceIcon {
-                    iconPath: Icons.phone
-                    label: qsTr("Phone")
-                    active: card.island.mediaDeviceId !== "local"
-                    available: card.island.phoneSourcePlaying
-                    onClicked: card.island.pickMediaSource("phone")
+                CardIconButton {
+                    iconPath: Icons.settings
+                    label: card.st("Settings")
+                    onClicked: card.island.openIslandSettings()
                 }
-                SourceIcon {
-                    iconPath: Icons.desktop
-                    label: qsTr("PC")
-                    active: card.island.mediaDeviceId === "local"
-                    available: card.island.pcSourcePlaying
-                    onClicked: card.island.pickMediaSource("pc")
+
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    visible: card.island && card.island.mode === "media"
+
+                    SourceIcon {
+                        iconPath: Icons.phone
+                        label: qsTr("Phone")
+                        active: card.island.mediaDeviceId !== "local"
+                        available: card.island.phoneSourcePlaying
+                        onClicked: card.island.pickMediaSource("phone")
+                    }
+                    SourceIcon {
+                        iconPath: Icons.desktop
+                        label: qsTr("PC")
+                        active: card.island.mediaDeviceId === "local"
+                        available: card.island.pcSourcePlaying
+                        onClicked: card.island.pickMediaSource("pc")
+                    }
                 }
             }
 
@@ -133,14 +145,16 @@ Item {
                     onClicked: card.island.openMain()
                 }
                 CardIconButton {
-                    iconPath: Icons.settings
-                    label: card.st("Settings")
-                    onClicked: card.island.openIslandSettings()
+                    iconPath: card.island && card.island.minimized ? Icons.island : Icons.minimize
+                    label: card.island && card.island.minimized
+                        ? qsTranslate("CaptionButtons", "Restore")
+                        : qsTranslate("CaptionButtons", "Minimize")
+                    onClicked: card.island.toggleMinimized()
                 }
                 CardIconButton {
                     iconPath: Icons.close
                     label: qsTr("Close")
-                    onClicked: card.island.closePanel()
+                    onClicked: card.island.dismissIsland()
                 }
             }
         }

@@ -61,6 +61,7 @@ QtObject {
     readonly property string desktop: "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 21h8M12 17v4"
     readonly property string wifi: "M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0M11.5 19.8a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0"
     readonly property string plus: "M12 5v14M5 12h14"
+    readonly property string minimize: "M5 12h14"
     readonly property string close: "M18 6L6 18M6 6l12 12"
     readonly property string check: "M20 6L9 17l-5-5"
     readonly property string refresh: "M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"

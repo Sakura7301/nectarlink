@@ -172,13 +172,43 @@ Item {
             compare(island.expandedHeight, 368)
         }
 
-        function test_dismissing_the_island_turns_it_off() {
+        function test_the_cards_close_button_turns_the_island_off() {
             Preferences.nectarIsland = true
             island.panelShown = true
             island.dismissIsland()
             compare(Preferences.nectarIsland, false)
             compare(island.panelShown, false)
             Preferences.nectarIsland = true
+        }
+
+        function test_minimizing_leaves_a_line_that_wakes_on_hover() {
+            Preferences.nectarIsland = true
+            island.panelShown = true
+            island.minimizeIsland()
+            compare(island.minimized, true)
+            compare(island.minimizedResting, true)
+            compare(island.panelShown, false)
+            compare(Preferences.nectarIsland, true, "minimizing does not turn the Island off")
+            compare(island.width, island.minLineLength * island.islandScale)
+            compare(island.height, island.minLineHit * island.islandScale)
+            // The click that minimized it must not wake it again while the
+            // pointer is still there.
+            island.minimizedLineHovered = true
+            compare(island.minimizedAwake, false)
+            // Leaving and coming back wakes the normal pill at the same center.
+            island.minimizedLineHovered = false
+            island.minimizedLineHovered = true
+            tryCompare(island, "minimizedAwake", true, 1000)
+            compare(island.minimizedResting, false)
+            compare(island.expanded, true)
+            compare(island.width, 340 * island.islandScale)
+            // Leaving again puts the line back.
+            island.minimizedLineHovered = false
+            tryCompare(island, "minimizedResting", true, 1500)
+            island.restoreIsland()
+            compare(island.minimized, false)
+            compare(island.minimizedAwake, false)
+            island.closePanel()
         }
 
         function test_the_window_does_not_shrink_in_the_middle_of_the_collapse() {
